@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Drive the shipped OverlayWindow letter-select path, then hintsd click.
+
+Used by tests and as a one-shot CLI: gather hints, feed the overlay the
+characters of one label, then call hints.mouse.click at the coords the
+overlay computed. No AT-SPI do_action.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, Gtk
+
+from hints.hints import gather_hints
+from hints.mouse import click
+from hints.mouse_enums import MouseButton, MouseButtonState
+from hints.utils import load_config
+from hints.window_systems.gnome import Gnome
+from hints.huds.overlay import OverlayWindow
+
+
+def _pump() -> None:
+    while Gtk.events_pending():
+        Gtk.main_iteration_do(False)
+
+
+def _key_event(ch: str) -> Gdk.Event:
+    ev = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+    ev.keyval = Gdk.unicode_to_keyval(ord(ch))
+    ev.hardware_keycode = 38
+    ev.state = 0
+    ev.window = None
+    return ev
+
+
+def typeclick(label: str | None = None) -> dict:
+    cfg = load_config()
+    ws = Gnome()
+    hints, extents = gather_hints(cfg, ws)
+    if not hints or not extents:
+        return {"ok": False, "reason": "no-hints", "count": 0, "labels": []}
+    target = label if label in hints else sorted(hints, key=len)[0]
+    x, y, width, height = extents
+    mouse_action: dict = {}
+    # is_wayland=True skips Gdk seat grab (would hang without a mapped grab).
+    # Drawing still runs; letter-select uses the same on_key_press as a user.
+    overlay = OverlayWindow(
+        x,
+        y,
+        width,
+        height,
+        cfg,
+        dict(hints),
+        mouse_action,
+        is_wayland=True,
+    )
+    overlay.show_all()
+    overlay.queue_draw()
+    _pump()
+    for ch in target:
+        overlay.on_key_press(overlay, _key_event(ch))
+        _pump()
+    overlay.destroy()
+    _pump()
+    clicked = False
+    if mouse_action.get("action") == "click":
+        click(
+            int(mouse_action["x"]),
+            int(mouse_action["y"]),
+            mouse_action.get("button", MouseButton.LEFT),
+            (MouseButtonState.DOWN, MouseButtonState.UP),
+            int(mouse_action.get("repeat", 1)),
+        )
+        clicked = True
+    return {
+        "ok": clicked,
+        "label": target,
+        "count": len(hints),
+        "labels": sorted(hints),
+        "extents": list(extents),
+        "pid": ws.focused_window_pid,
+        "mouse_action": {
+            k: (v if not hasattr(v, "name") else v.name)
+            for k, v in mouse_action.items()
+        },
+    }
+
+
+def main() -> int:
+    label = sys.argv[1] if len(sys.argv) > 1 else None
+    result = typeclick(label)
+    print(json.dumps(result))
+    return 0 if result.get("ok") else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

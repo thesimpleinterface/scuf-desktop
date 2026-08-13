@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Install wrappers, autostart, and user systemd units for this clone.
+# Does not need root. Re-run after moving the repo.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BIN="${XDG_BIN_HOME:-$HOME/.local/bin}"
+AUTO="$HOME/.config/autostart"
+UNITDIR="$HOME/.config/systemd/user"
+
+mkdir -p "$BIN" "$AUTO" "$UNITDIR"
+
+for name in scuf-desktop-apply scuf-desktop-status scuf-hints-bridge; do
+  ln -sfn "$ROOT/bin/$name" "$BIN/$name"
+done
+
+cat > "$AUTO/scuf-desktop.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=SCUF Envision desktop remapper
+Comment=Map SCUF right stick to mouse; Y summons UI hints
+Exec=$BIN/scuf-desktop-apply
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
+Terminal=false
+EOF
+
+cat > "$UNITDIR/scuf-desktop.service" <<EOF
+[Unit]
+Description=SCUF Envision desktop remapper (AntiMicroX uinput)
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=$BIN/scuf-desktop-apply
+ExecStop=/bin/sh -c 'pidfile="\${XDG_RUNTIME_DIR}/scuf-desktop.pid"; if [ -f "\$pidfile" ]; then kill "\$(cat "\$pidfile")" || true; fi'
+
+[Install]
+WantedBy=default.target
+EOF
+
+install -m 644 "$ROOT/systemd/scuf-desktop.path" "$UNITDIR/scuf-desktop.path"
+
+cat > "$UNITDIR/scuf-hints-bridge.service" <<EOF
+[Unit]
+Description=AT-SPI D-Bus bridge for hints (GNOME stand-in for hints@realh.co.uk)
+After=graphical-session.target
+
+[Service]
+ExecStart=$BIN/scuf-hints-bridge
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=default.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable --now scuf-desktop.path scuf-hints-bridge.service >/dev/null
+
+echo "root=$ROOT"
+echo "wrappers=$BIN"
+echo "autostart=$AUTO/scuf-desktop.desktop"
+echo "now run: $BIN/scuf-desktop-apply"

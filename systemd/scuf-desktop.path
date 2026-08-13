@@ -1,0 +1,8 @@
+[Unit]
+Description=Start SCUF remapper when the pad appears as /dev/input/js0
+
+[Path]
+PathExists=/dev/input/js0
+
+[Install]
+WantedBy=default.target

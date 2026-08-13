@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Install AlfredoSequeida/hints into ~/.local without root.
+# Uses system PyGObject/AT-SPI/GTK and a user venv for the rest.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/scuf-desktop"
+SRC="$SHARE/hints-src"
+VENV="$SHARE/hints-venv"
+INC_DEB_DIR="${HINTS_PYDEV:-/tmp/grok-goal-f29237d70f70/implementer/pydev}"
+export PATH="$HOME/.local/bin:$PATH"
+
+mkdir -p "$SHARE"
+if [[ ! -d "$SRC/.git" ]]; then
+  git clone --depth 1 https://github.com/AlfredoSequeida/hints.git "$SRC"
+else
+  git -C "$SRC" pull --ff-only || true
+fi
+
+if [[ ! -x "$VENV/bin/python" ]]; then
+  if command -v uv >/dev/null; then
+    uv venv --system-site-packages --python 3.14 "$VENV"
+  else
+    python3 -m venv --system-site-packages "$VENV"
+  fi
+fi
+
+# evdev needs Python.h; reuse extracted debs if present
+if [[ -d "$INC_DEB_DIR/usr/include/python3.14" ]]; then
+  export CFLAGS="-I$INC_DEB_DIR/usr/include -I$INC_DEB_DIR/usr/include/python3.14"
+  export CPPFLAGS="$CFLAGS"
+  export CPATH="$INC_DEB_DIR/usr/include:$INC_DEB_DIR/usr/include/python3.14"
+fi
+
+uv pip install --python "$VENV/bin/python" evdev pillow rich pyscreenshot dbus-python \
+  || uv pip install --python "$VENV/bin/python" evdev pillow rich
+# opencv is optional (image backend); AT-SPI is the required backend
+uv pip install --python "$VENV/bin/python" opencv-python-headless || true
+
+# Install hints in-place without re-pinning system PyGObject
+HINTS_EXPECTED_BIN_DIR="$HOME/.local/bin" \
+  uv pip install --python "$VENV/bin/python" --no-deps "$SRC"
+
+# Overlay needs gi._gi_cairo (Ubuntu package python3-gi-cairo). Extract if absent.
+if ! "$VENV/bin/python" -c "from gi import require_foreign; require_foreign('cairo')" 2>/dev/null; then
+  tmp=$(mktemp -d)
+  (cd "$tmp" && apt-get download python3-gi-cairo >/dev/null && dpkg-deb -x python3-gi-cairo*.deb unpacked)
+  mkdir -p "$VENV/lib/python3.14/site-packages/gi"
+  cp -a "$tmp/unpacked/usr/lib/python3/dist-packages/gi/"* "$VENV/lib/python3.14/site-packages/gi/" || true
+  rm -rf "$tmp"
+fi
+
+mkdir -p "$HOME/.local/bin"
+cat > "$HOME/.local/bin/hints" <<EOF
+#!/usr/bin/env bash
+exec "$VENV/bin/hints" "\$@"
+EOF
+cat > "$HOME/.local/bin/hintsd" <<EOF
+#!/usr/bin/env bash
+exec "$VENV/bin/hintsd" "\$@"
+EOF
+cat > "$HOME/.local/bin/scuf-hints" <<EOF
+#!/usr/bin/env bash
+exec "$VENV/bin/hints" "\$@"
+EOF
+chmod +x "$HOME/.local/bin/hints" "$HOME/.local/bin/hintsd" "$HOME/.local/bin/scuf-hints"
+
+# user hintsd unit (from hints setup.py)
+mkdir -p "$HOME/.config/systemd/user"
+cat > "$HOME/.config/systemd/user/hintsd.service" <<UNIT
+[Unit]
+Description=Hints daemon
+StartLimitIntervalSec=0
+[Service]
+Type=simple
+ExecStart=$HOME/.local/bin/hintsd
+Restart=always
+RestartSec=1s
+[Install]
+WantedBy=default.target
+UNIT
+systemctl --user daemon-reload
+# Do not leave hintsd always-on: its "Hints absolute mouse" parks the
+# pointer (often top-left) and fights AntiMicroX relative motion.
+systemctl --user disable --now hintsd.service 2>/dev/null || true
+
+echo "hints=$HOME/.local/bin/hints"
+"$HOME/.local/bin/hints" --version || "$VENV/bin/python" -c "import hints; print(hints.__version__)"

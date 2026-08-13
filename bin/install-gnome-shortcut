@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Bind F13 and Super+semicolon to the hints overlay (GNOME custom keybindings).
+set -euo pipefail
+
+HINTS_BIN="${HINTS_BIN:-$HOME/.local/bin/hints}"
+if [[ ! -x "$HINTS_BIN" ]]; then
+  # wrapper we install
+  if [[ -x "$HOME/.local/bin/scuf-hints" ]]; then
+    HINTS_BIN="$HOME/.local/bin/scuf-hints"
+  fi
+fi
+
+SCHEMA=org.gnome.settings-daemon.plugins.media-keys
+BASE=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
+
+# Preserve any existing custom bindings that are not ours.
+existing=$(gsettings get $SCHEMA custom-keybindings)
+# We own custom90 (F13) and custom91 (Super+semicolon).
+
+gsettings set ${SCHEMA}.custom-keybinding:${BASE}/custom90/ name 'Hints overlay (F13 / SCUF Y)'
+gsettings set ${SCHEMA}.custom-keybinding:${BASE}/custom90/ command "$HINTS_BIN"
+gsettings set ${SCHEMA}.custom-keybinding:${BASE}/custom90/ binding 'F13'
+
+gsettings set ${SCHEMA}.custom-keybinding:${BASE}/custom91/ name 'Hints overlay (Super+semicolon)'
+gsettings set ${SCHEMA}.custom-keybinding:${BASE}/custom91/ command "$HINTS_BIN"
+gsettings set ${SCHEMA}.custom-keybinding:${BASE}/custom91/ binding '<Super>semicolon'
+
+# Merge into the list.
+python3 - <<'PY'
+import subprocess, ast, sys
+raw = subprocess.check_output(
+    ["gsettings", "get", "org.gnome.settings-daemon.plugins.media-keys", "custom-keybindings"],
+    text=True,
+).strip()
+if raw in ("@as []", "[]"):
+    paths = []
+else:
+    paths = list(ast.literal_eval(raw))
+wanted = [
+    "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom90/",
+    "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom91/",
+]
+for w in wanted:
+    if w not in paths:
+        paths.append(w)
+out = "[" + ", ".join("'" + p + "'" for p in paths) + "]"
+subprocess.check_call(
+    ["gsettings", "set", "org.gnome.settings-daemon.plugins.media-keys", "custom-keybindings", out]
+)
+print("custom-keybindings=", out)
+PY
+
+# AT-SPI / toolkit accessibility so GTK windows expose clickable children.
+gsettings set org.gnome.desktop.interface toolkit-accessibility true
+
+# Official Shell extension: install files + enable. GNOME Wayland will not
+# hot-load a newly copied extension (ReloadExtension is deprecated; the
+# session unit RefuseManualStop). It becomes active on the next login.
+EXT_SRC="${HINTS_EXT_SRC:-$HOME/.local/share/scuf-desktop/hints-src/hints/extensions/gnome/hints@realh.co.uk}"
+EXT_DST="$HOME/.local/share/gnome-shell/extensions/hints@realh.co.uk"
+if [[ -d "$EXT_SRC" ]]; then
+  mkdir -p "$(dirname "$EXT_DST")"
+  rm -rf "$EXT_DST"
+  cp -a "$EXT_SRC" "$EXT_DST"
+  python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path.home() / ".local/share/gnome-shell/extensions/hints@realh.co.uk/metadata.json"
+meta = json.loads(p.read_text())
+vers = set(meta.get("shell-version", []))
+vers.update(["50", "51"])
+meta["shell-version"] = sorted(vers, key=lambda s: [int(x) for x in s.split(".") if x.isdigit()])
+meta.setdefault("session-modes", ["user"])
+p.write_text(json.dumps(meta, indent=4) + "\n")
+PY
+fi
+python3 - <<'PY'
+import subprocess, ast
+raw = subprocess.check_output(
+    ["gsettings", "get", "org.gnome.shell", "enabled-extensions"], text=True
+).strip()
+exts = [] if raw in ("@as []", "[]") else list(ast.literal_eval(raw))
+uuid = "hints@realh.co.uk"
+if uuid not in exts:
+    exts.append(uuid)
+    subprocess.check_call(
+        ["gsettings", "set", "org.gnome.shell", "enabled-extensions", str(exts)]
+    )
+print("enabled-extensions=", exts)
+PY
+gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+  --method org.gnome.Shell.Extensions.EnableExtension 'hints@realh.co.uk' >/dev/null 2>&1 || true
+
+echo "hints_bin=$HINTS_BIN"
+echo "bindings=F13,<Super>semicolon"
+echo "toolkit-accessibility=$(gsettings get org.gnome.desktop.interface toolkit-accessibility)"

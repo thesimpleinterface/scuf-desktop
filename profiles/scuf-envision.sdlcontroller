@@ -1,0 +1,7 @@
+# SDL_GameController mapping for Corsair SCUF Envision Pro Controller V2
+# (1b1c:3a05). SDL enumerates evdev KEY bits in order; this pad inserts
+# extra buttons (BTN_C, BTN_Z, BTN_TL2, BTN_TR2) between the Xbox set, so
+# the community Envision string (leftshoulder:b4) is physical Y, not LB.
+# Face: BTN_WEST=b4 is physical X, BTN_NORTH=b3 is physical Y (x:b4,y:b3).
+# Shoulder: BTN_TL=b6. righty is a5 (ABS_RZ), not Xbox-default a3 (LT).
+03007e571c1b0000053a000011010000,Gaming SCUF Envision Pro Controller V2,a:b0,b:b1,x:b4,y:b3,back:b10,guide:b12,start:b11,leftstick:b13,rightstick:b14,leftshoulder:b6,rightshoulder:b7,lefttrigger:a3,righttrigger:a4,leftx:a0,lefty:a1,rightx:a2,righty:a5,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,platform:Linux,

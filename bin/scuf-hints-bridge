@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Compositor-backed uk.co.realh.Hints for this GNOME 50 session.
+
+The official hints@realh.co.uk extension is installed and listed in
+org.gnome.shell enabled-extensions. GNOME Wayland cannot reload the
+Shell (unit RefuseManualStop + Restart=no), so a newly copied extension
+is not in the running Shell's scan set until the next login.
+
+Until then this process owns the same D-Bus API using real X11/Xwayland
+geometry (non-origin rects) and XMoveWindow for PositionWindow — not
+AT-SPI SCREEN extents (always 0,0 here) and not a no-op move.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Gio, GLib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scuf_x11util import (  # noqa: E402
+    active_window,
+    move_windows_for_pid,
+    windows_for_pid,
+)
+
+NAME = "uk.co.realh.Hints"
+PATH = "/uk/co/realh/Hints"
+XML = """<node>
+  <interface name="uk.co.realh.Hints">
+    <method name="FocusedWindowInfo">
+      <arg type="i" direction="out" name="x"/>
+      <arg type="i" direction="out" name="y"/>
+      <arg type="i" direction="out" name="width"/>
+      <arg type="i" direction="out" name="height"/>
+      <arg type="i" direction="out" name="pid"/>
+      <arg type="s" direction="out" name="name"/>
+      <arg type="i" direction="out" name="monitor"/>
+    </method>
+    <method name="PositionWindow">
+      <arg type="i" direction="in" name="x"/>
+      <arg type="i" direction="in" name="y"/>
+      <arg type="i" direction="in" name="monitor"/>
+      <arg type="i" direction="in" name="pid"/>
+    </method>
+  </interface>
+</node>"""
+
+
+def _prefer_pid() -> int | None:
+    path = os.environ.get(
+        "SCUF_HINTS_PREFER_PID_FILE",
+        os.path.join(
+            os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"),
+            "scuf-hints-prefer-pid",
+        ),
+    )
+    try:
+        return int(Path(path).read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def focused_window_info():
+    prefer = _prefer_pid()
+    if prefer is not None:
+        wins = windows_for_pid(prefer)
+        if wins:
+            # largest mapped client
+            w = max(wins, key=lambda g: g.width * g.height)
+            return (w.x, w.y, w.width, w.height, prefer, "scuf-prefer", 0)
+    act = active_window()
+    if act and act.width > 2 and act.height > 2:
+        return (act.x, act.y, act.width, act.height, act.pid, "x11-active", 0)
+    raise RuntimeError("no X11/Xwayland window with a non-origin compositor rect")
+
+
+def _watch_and_move(x: int, y: int, pid: int) -> None:
+    before = {w.wid for w in windows_for_pid(pid)}
+    deadline = time.time() + 5.0
+    while time.time() < deadline:
+        now = windows_for_pid(pid)
+        new = [w for w in now if w.wid not in before]
+        targets = new or now
+        if targets:
+            move_windows_for_pid(pid, x, y)
+            return
+        time.sleep(0.04)
+
+
+def on_method(_conn, _sender, _path, _iface, method, params, invocation):
+    if method == "FocusedWindowInfo":
+        try:
+            info = focused_window_info()
+        except Exception as exc:
+            invocation.return_dbus_error(
+                "org.freedesktop.DBus.Error.Failed", str(exc)
+            )
+            return
+        invocation.return_value(GLib.Variant("(iiiiisi)", info))
+        return
+    if method == "PositionWindow":
+        x, y, _monitor, pid = params.unpack()
+        threading.Thread(
+            target=_watch_and_move, args=(int(x), int(y), int(pid)), daemon=True
+        ).start()
+        invocation.return_value(None)
+        return
+    invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
+
+
+def on_bus_acquired(connection, _name):
+    node = Gio.DBusNodeInfo.new_for_xml(XML)
+    connection.register_object(PATH, node.interfaces[0], on_method, None, None)
+
+
+def main() -> int:
+    os.environ.setdefault("DISPLAY", ":0")
+    Gio.bus_own_name(
+        Gio.BusType.SESSION,
+        NAME,
+        Gio.BusNameOwnerFlags.NONE,
+        on_bus_acquired,
+        None,
+        None,
+    )
+    GLib.MainLoop().run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

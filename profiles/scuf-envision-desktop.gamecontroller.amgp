@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gamecontroller configversion="19" appversion="3.6.1">
+    <!--The SDL name for a joystick is included for informational purposes only.-->
+    <sdlname>Gaming SCUF Envision Pro Controller V2</sdlname>
+    <!--The Unique ID for a joystick is included for informational purposes only.-->
+    <uniqueID>03007e571c1b0000053a000011010000694014853</uniqueID>
+    <profilename>SCUF Envision desktop (mouse + hints)</profilename>
+    <!-- GameController stick 2 = logical RX/RY (1-based 3+4).
+         This pad's physical righty is SDL a5 (ABS_RZ), not Xbox-default a3
+         (LT). The companion sdlcontroller file remaps that so 3+4 is the
+         real right stick, not Z+LT (LT is also right-click). -->
+    <stickAxisAssociation index="1" xAxis="1" yAxis="2"/>
+    <stickAxisAssociation index="2" xAxis="3" yAxis="4"/>
+    <names>
+        <buttonname index="1">Left click</buttonname>
+        <buttonname index="2">Right click</buttonname>
+        <buttonname index="3">Tab</buttonname>
+        <buttonname index="4">Hints overlay</buttonname>
+        <buttonname index="5">Escape</buttonname>
+        <buttonname index="6">Next window</buttonname>
+        <buttonname index="7">Overview</buttonname>
+        <buttonname index="8">Undo</buttonname>
+        <buttonname index="9">Redo</buttonname>
+        <buttonname index="10">Hold to talk</buttonname>
+        <buttonname index="11">Enter</buttonname>
+        <controlstickname index="1">Scroll</controlstickname>
+        <controlstickname index="2">Mouse</controlstickname>
+    </names>
+    <sets>
+        <set index="1">
+            <!-- Left stick: mouse wheel only. No click slots on the stick. -->
+            <stick index="1">
+                <deadZone>8000</deadZone>
+                <maxZone>32000</maxZone>
+                <diagonalRange>65</diagonalRange>
+                <mode>four-way</mode>
+                <stickbutton index="1">
+                    <wheelspeedy>10</wheelspeedy>
+                    <slots>
+                        <slot>
+                            <code>4</code>
+                            <mode>mousebutton</mode>
+                        </slot>
+                    </slots>
+                </stickbutton>
+                <stickbutton index="5">
+                    <wheelspeedy>10</wheelspeedy>
+                    <slots>
+                        <slot>
+                            <code>5</code>
+                            <mode>mousebutton</mode>
+                        </slot>
+                    </slots>
+                </stickbutton>
+            </stick>
+            <!-- Right stick: relative pointer (logical RX / RY). -->
+            <stick index="2">
+                <deadZone>6000</deadZone>
+                <maxZone>32000</maxZone>
+                <diagonalRange>65</diagonalRange>
+                <stickbutton index="1">
+                    <mousespeedx>80</mousespeedx>
+                    <mousespeedy>80</mousespeedy>
+                    <slots>
+                        <slot>
+                            <code>1</code>
+                            <mode>mousemovement</mode>
+                        </slot>
+                    </slots>
+                </stickbutton>
+                <stickbutton index="3">
+                    <mousespeedx>80</mousespeedx>
+                    <mousespeedy>80</mousespeedy>
+                    <slots>
+                        <slot>
+                            <code>4</code>
+                            <mode>mousemovement</mode>
+                        </slot>
+                    </slots>
+                </stickbutton>
+                <stickbutton index="5">
+                    <mousespeedx>80</mousespeedx>
+                    <mousespeedy>80</mousespeedy>
+                    <slots>
+                        <slot>
+                            <code>2</code>
+                            <mode>mousemovement</mode>
+                        </slot>
+                    </slots>
+                </stickbutton>
+                <stickbutton index="7">
+                    <mousespeedx>80</mousespeedx>
+                    <mousespeedy>80</mousespeedy>
+                    <slots>
+                        <slot>
+                            <code>3</code>
+                            <mode>mousemovement</mode>
+                        </slot>
+                    </slots>
+                </stickbutton>
+            </stick>
+            <!-- D-pad: arrow keys (menu / hint-adjacent focus). hat0. -->
+            <dpad index="1">
+                <dpadbutton index="1">
+                    <slots>
+                        <slot>
+                            <code>0x1000013</code>
+                            <mode>keyboard</mode>
+                        </slot>
+                    </slots>
+                </dpadbutton>
+                <dpadbutton index="2">
+                    <slots>
+                        <slot>
+                            <code>0x1000014</code>
+                            <mode>keyboard</mode>
+                        </slot>
+                    </slots>
+                </dpadbutton>
+                <dpadbutton index="4">
+                    <slots>
+                        <slot>
+                            <code>0x1000015</code>
+                            <mode>keyboard</mode>
+                        </slot>
+                    </slots>
+                </dpadbutton>
+                <dpadbutton index="8">
+                    <slots>
+                        <slot>
+                            <code>0x1000012</code>
+                            <mode>keyboard</mode>
+                        </slot>
+                    </slots>
+                </dpadbutton>
+            </dpad>
+            <!-- A: left click -->
+            <button index="1">
+                <slots>
+                    <slot>
+                        <code>1</code>
+                        <mode>mousebutton</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- B: right click -->
+            <button index="2">
+                <slots>
+                    <slot>
+                        <code>3</code>
+                        <mode>mousebutton</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- X: Tab (cycle focus / hint-adjacent) -->
+            <button index="3">
+                <slots>
+                    <slot>
+                        <code>0x1000001</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- Y: F13 — same key the GNOME custom shortcut uses to summon hints -->
+            <button index="4">
+                <slots>
+                    <slot>
+                        <code>0x100003c</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- Back / View: Escape -->
+            <button index="5">
+                <slots>
+                    <slot>
+                        <code>0x1000000</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- Guide: Super+Tab (next window / app switcher) -->
+            <button index="6">
+                <slots>
+                    <slot>
+                        <code>0x1000022</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                    <slot>
+                        <code>0x1000001</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- Start / Menu: Super (GNOME overview) -->
+            <button index="7">
+                <slots>
+                    <slot>
+                        <code>0x1000022</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- L3: Ctrl+Z undo -->
+            <button index="8">
+                <slots>
+                    <slot>
+                        <code>0x1000021</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                    <slot>
+                        <code>0x5a</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- R3: Ctrl+Shift+Z redo -->
+            <button index="9">
+                <slots>
+                    <slot>
+                        <code>0x1000021</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                    <slot>
+                        <code>0x1000020</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                    <slot>
+                        <code>0x5a</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- LB: hold-to-talk Wispr Flow. Live combo is read from Flow
+                 (currently Control+Space = 0x1000021 + 0x20). Held = key
+                 down; release = key up. Not a mouse button. -->
+            <button index="10">
+                <slots>
+                    <slot>
+                        <code>0x1000021</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                    <slot>
+                        <code>0x20</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- RB: Enter / confirm -->
+            <button index="11">
+                <slots>
+                    <slot>
+                        <code>0x1000004</code>
+                        <mode>keyboard</mode>
+                    </slot>
+                </slots>
+            </button>
+            <!-- RT analog as left click (trigger index 6, positive half) -->
+            <trigger index="6">
+                <deadZone>2000</deadZone>
+                <throttle>positivehalf</throttle>
+                <triggerbutton index="2">
+                    <slots>
+                        <slot>
+                            <code>1</code>
+                            <mode>mousebutton</mode>
+                        </slot>
+                    </slots>
+                </triggerbutton>
+            </trigger>
+            <!-- LT analog as right click -->
+            <trigger index="5">
+                <deadZone>2000</deadZone>
+                <throttle>positivehalf</throttle>
+                <triggerbutton index="2">
+                    <slots>
+                        <slot>
+                            <code>3</code>
+                            <mode>mousebutton</mode>
+                        </slot>
+                    </slots>
+                </triggerbutton>
+            </trigger>
+        </set>
+    </sets>
+</gamecontroller>

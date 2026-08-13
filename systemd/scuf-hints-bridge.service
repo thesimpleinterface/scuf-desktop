@@ -1,0 +1,11 @@
+[Unit]
+Description=AT-SPI D-Bus bridge for hints (GNOME 50 stand-in for hints@realh.co.uk)
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/scuf-hints-bridge
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=default.target

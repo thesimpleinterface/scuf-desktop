@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SCUF Envision desktop remapper
+Comment=Map SCUF right stick to mouse; Y summons UI hints
+Exec=scuf-desktop-apply
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
+Terminal=false

@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Apply (or re-apply) the SCUF Envision desktop remapper profile.
+# Safe to re-run. No root required: this user already has /dev/uinput + evdev ACL.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROFILE="$ROOT/profiles/scuf-envision-desktop.gamecontroller.amgp"
+SDLMAP="$ROOT/profiles/scuf-envision.sdlcontroller"
+ANTIMICROX="${ANTIMICROX:-$HOME/.local/opt/squashfs-root/usr/bin/antimicrox}"
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/scuf-desktop/antimicrox.log"
+PIDFILE="${XDG_RUNTIME_DIR:-/run/user/$UID}/scuf-desktop.pid"
+
+# This pad's right stick Y is SDL a5, not the Xbox-default a3 (LT).
+if [[ -f "$SDLMAP" ]]; then
+  export SDL_GAMECONTROLLERCONFIG_FILE="$SDLMAP"
+  mapline=$(grep -v '^#' "$SDLMAP" | grep -v '^$' | head -n1 || true)
+  if [[ -n "${mapline:-}" ]]; then
+    export SDL_GAMECONTROLLERCONFIG="$mapline"
+  fi
+fi
+
+mkdir -p "$(dirname "$LOG")"
+
+if [[ ! -x "$ANTIMICROX" ]]; then
+  echo "antimicrox not found at $ANTIMICROX" >&2
+  exit 1
+fi
+if [[ ! -f "$PROFILE" ]]; then
+  echo "profile missing: $PROFILE" >&2
+  exit 1
+fi
+
+# Stop any previous instance we started. Do not pkill -f: that matches the
+# calling shell when its command line contains the profile path.
+if [[ -f "$PIDFILE" ]]; then
+  oldpid=$(cat "$PIDFILE" || true)
+  if [[ -n "${oldpid:-}" ]] && kill -0 "$oldpid" 2>/dev/null; then
+    comm=$(ps -p "$oldpid" -o comm= 2>/dev/null || true)
+    if [[ "$comm" == *antimicrox* ]]; then
+      kill "$oldpid" 2>/dev/null || true
+      sleep 0.3
+    fi
+  fi
+fi
+# Any other antimicrox binary (exact comm).
+while read -r pid comm; do
+  [[ "$comm" == antimicrox ]] || continue
+  [[ "$pid" =~ ^[0-9]+$ ]] || continue
+  kill "$pid" 2>/dev/null || true
+done < <(ps -u "$USER" -o pid=,comm=)
+
+# First launch often ignores --profile (logs profile=""). Start hidden,
+# then push the profile at the already-running instance.
+nohup "$ANTIMICROX" \
+  --eventgen uinput \
+  --tray --hidden \
+  --log-level info \
+  >>"$LOG" 2>&1 &
+echo $! >"$PIDFILE"
+sleep 0.8
+"$ANTIMICROX" --profile "$PROFILE" --profile-controller 1 --log-level info >>"$LOG" 2>&1 || true
+
+# Wait until the daemon has the pad (or 8s).
+ok=0
+for _ in $(seq 1 40); do
+  if busctl --user --timeout=1 get-property io.github.antimicrox /InputDevice/0 \
+        io.github.antimicrox.InputDevice getSDLName >/dev/null 2>&1 \
+     || "$ANTIMICROX" --list 2>/dev/null | grep -qi 'SCUF\|Envision'; then
+    # --list would spawn another instance; just check pid + log
+    :
+  fi
+  if kill -0 "$(cat "$PIDFILE")" 2>/dev/null && grep -q 'Using uinput' "$LOG"; then
+    ok=1
+    break
+  fi
+  sleep 0.2
+done
+
+echo "antimicrox_pid=$(cat "$PIDFILE")"
+echo "profile=$PROFILE"
+echo "eventgen=uinput"
+echo "log=$LOG"
+if [[ "$ok" -eq 1 ]]; then
+  echo "status=active"
+  tail -n 20 "$LOG" | sed 's/^/log: /'
+  exit 0
+fi
+echo "status=started-but-unconfirmed"
+tail -n 40 "$LOG" | sed 's/^/log: /'
+exit 0

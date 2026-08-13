@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Tiny GTK window with named buttons for hint gather/click tests."""
+
+from __future__ import annotations
+
+import os
+import sys
+
+# Xwayland so FocusedWindowInfo/PositionWindow can use real compositor rects.
+os.environ.setdefault("GDK_BACKEND", "x11")
+os.environ.setdefault("DISPLAY", ":0")
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+
+CLICK_LOG = sys.argv[1] if len(sys.argv) > 1 else "/tmp/scuf-hint-clicks.txt"
+PID_FILE = sys.argv[2] if len(sys.argv) > 2 else ""
+TIMEOUT = int(sys.argv[3]) if len(sys.argv) > 3 else 20
+
+
+def main() -> int:
+    if PID_FILE:
+        with open(PID_FILE, "w", encoding="utf-8") as fh:
+            fh.write(str(os.getpid()))
+
+    win = Gtk.Window(title="SCUF hint probe")
+    win.set_default_size(420, 220)
+    win.set_keep_above(True)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    box.set_margin_top(16)
+    box.set_margin_bottom(16)
+    box.set_margin_start(16)
+    box.set_margin_end(16)
+    box.add(Gtk.Label(label="SCUF hint probe — clickable targets"))
+
+    def on_click(_btn, name: str) -> None:
+        with open(CLICK_LOG, "a", encoding="utf-8") as fh:
+            fh.write(name + "\n")
+        Gtk.main_quit()
+
+    for name in ("Alpha", "Beta", "Gamma"):
+        btn = Gtk.Button(label=name)
+        btn.set_name(name.lower())
+        btn.connect("clicked", on_click, name)
+        box.add(btn)
+
+    win.add(box)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    win.present()
+    GLib.timeout_add_seconds(TIMEOUT, Gtk.main_quit)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

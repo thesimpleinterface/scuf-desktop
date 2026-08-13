@@ -1,0 +1,14 @@
+[Unit]
+Description=SCUF Envision desktop remapper (AntiMicroX uinput)
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/.local/bin/scuf-desktop-apply
+ExecStop=/bin/sh -c 'pidfile="${XDG_RUNTIME_DIR}/scuf-desktop.pid"; if [ -f "$pidfile" ]; then kill "$(cat "$pidfile")" || true; fi'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

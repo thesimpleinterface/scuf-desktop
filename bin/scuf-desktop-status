@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Print whether the remapper is running with the SCUF desktop profile.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROFILE="$ROOT/profiles/scuf-envision-desktop.gamecontroller.amgp"
+PIDFILE="${XDG_RUNTIME_DIR:-/run/user/$UID}/scuf-desktop.pid"
+
+echo "profile=$PROFILE"
+echo "cheatsheet=$ROOT/CHEATSHEET.md"
+if [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+  pid=$(cat "$PIDFILE")
+  echo "pid=$pid"
+  echo "status=active"
+  tr '\0' ' ' <"/proc/$pid/cmdline"; echo
+  exit 0
+fi
+# fallback: any antimicrox with our profile
+if pgrep -af "antimicrox.*scuf-envision-desktop" >/dev/null; then
+  pgrep -af "antimicrox.*scuf-envision-desktop"
+  echo "status=active-untracked"
+  exit 0
+fi
+echo "status=inactive"
+exit 1
