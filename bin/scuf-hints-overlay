@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Launch the hints overlay. GNOME custom shortcuts do not see F13 from
+# the remapper's uinput keyboard, so the pad path calls this directly.
+set -u
+export DISPLAY="${DISPLAY:-:0}"
+export GDK_BACKEND="${GDK_BACKEND:-x11}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/scuf-desktop"
+LOG="$STATE/hints.log"
+mkdir -p "$STATE"
+
+HINTS="${HINTS_BIN:-$HOME/.local/bin/hints}"
+if [[ ! -x "$HINTS" ]]; then
+  echo "hints binary missing: $HINTS" >>"$LOG"
+  command -v notify-send >/dev/null && notify-send "Hints" "hints is not installed ($HINTS)"
+  exit 1
+fi
+
+# One overlay at a time.
+if pgrep -f '/hints-venv/bin/hints|hints --mode|bin/hints' >/dev/null; then
+  pkill -f '/hints-venv/bin/hints' 2>/dev/null || true
+  sleep 0.1
+fi
+
+"$HINTS" -v "$@" >>"$LOG" 2>&1
+rc=$?
+if grep -q 'no X11/Xwayland window' "$LOG" 2>/dev/null \
+   || grep -q 'Gathered 0 hints' "$LOG" 2>/dev/null; then
+  command -v notify-send >/dev/null && notify-send \
+    "Hints" "No clickable labels in this window. Use the right stick + A."
+fi
+exit "$rc"

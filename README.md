@@ -16,7 +16,7 @@ Vimium extension.
 | **A** / RT | Left click |
 | **B** / LT | Right click |
 | **LB** (hold) | [Wispr Flow](https://wisprflow.ai) push-to-talk (reads Flow’s live shortcut; usually Ctrl+Space) |
-| **Y** | Hints overlay (letter labels on GTK/GNOME UI) |
+| **Y** | Hints overlay (launches directly; type letters to click) |
 | **X** | Tab |
 | **RB** | Enter |
 | **Back** | Escape |

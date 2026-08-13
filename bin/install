@@ -10,7 +10,7 @@ UNITDIR="$HOME/.config/systemd/user"
 
 mkdir -p "$BIN" "$AUTO" "$UNITDIR"
 
-for name in scuf-desktop-apply scuf-desktop-status scuf-hints-bridge; do
+for name in scuf-desktop-apply scuf-desktop-status scuf-hints-bridge scuf-hints-overlay; do
   ln -sfn "$ROOT/bin/$name" "$BIN/$name"
 done
 

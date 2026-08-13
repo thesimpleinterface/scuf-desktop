@@ -3,7 +3,9 @@
 # Safe to re-run. No root required: this user already has /dev/uinput + evdev ACL.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Resolve through ~/.local/bin wrappers so ROOT is the clone, not ~/.local.
+HERE="$(readlink -f "$0")"
+ROOT="$(cd "$(dirname "$HERE")/.." && pwd)"
 PROFILE="$ROOT/profiles/scuf-envision-desktop.gamecontroller.amgp"
 SDLMAP="$ROOT/profiles/scuf-envision.sdlcontroller"
 ANTIMICROX="${ANTIMICROX:-$HOME/.local/opt/squashfs-root/usr/bin/antimicrox}"
@@ -29,6 +31,16 @@ if [[ ! -f "$PROFILE" ]]; then
   echo "profile missing: $PROFILE" >&2
   exit 1
 fi
+
+# AntiMicroX execute slots need a real absolute path. Write a user copy
+# with the overlay wrapper filled in. Do not mutate the repo template.
+OVERLAY="${XDG_BIN_HOME:-$HOME/.local/bin}/scuf-hints-overlay"
+ln -sfn "$ROOT/bin/scuf-hints-overlay" "$OVERLAY"
+chmod +x "$ROOT/bin/scuf-hints-overlay" || true
+APPLIED="${XDG_CONFIG_HOME:-$HOME/.config}/scuf-desktop/applied.gamecontroller.amgp"
+mkdir -p "$(dirname "$APPLIED")"
+sed "s|__SCUF_HINTS_OVERLAY__|$OVERLAY|g" "$PROFILE" > "$APPLIED"
+PROFILE="$APPLIED"
 
 # Stop any previous instance we started. Do not pkill -f: that matches the
 # calling shell when its command line contains the profile path.

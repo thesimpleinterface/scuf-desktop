@@ -13,7 +13,7 @@ point, click, talk, confirm, cancel, undo, or switching windows.
 | **A** | Left click |
 | **B** | Right click |
 | **X** | Tab (cycle focus) |
-| **Y** | Hints overlay (type-to-click labels) |
+| **Y** | Hints overlay (launches directly; type letters to click) |
 | **RT** | Left click (index-finger fire) |
 | **LT** | Right click |
 

@@ -153,15 +153,20 @@ class AppliedProfileTests(unittest.TestCase):
         )
 
     def test_pad_button_emits_hint_hotkey(self) -> None:
-        codes = []
-        for slot in self.root.findall("./sets/set/button/slots/slot"):
-            if slot.findtext("mode") == "keyboard":
-                raw = slot.findtext("code") or "0"
-                codes.append(int(raw, 0))
-        self.assertIn(
-            HINT_QT_KEY,
-            codes,
-            f"no F13 (0x{HINT_QT_KEY:x}) keyboard slot on a pad button: {codes}",
+        """Y launches the overlay by execute. GNOME never sees remapper F13."""
+        execs = []
+        for btn in self.root.findall("./sets/set/button"):
+            for slot in btn.findall("./slots/slot"):
+                if slot.findtext("mode") == "execute":
+                    execs.append((btn.get("index"), slot.findtext("path") or ""))
+        self.assertTrue(execs, "no execute slot on a pad button")
+        self.assertTrue(
+            any("hints" in (path or "") for _idx, path in execs),
+            f"execute slot does not launch hints: {execs}",
+        )
+        self.assertTrue(
+            all(Path(path).is_file() for _idx, path in execs if path),
+            f"execute path missing: {execs}",
         )
 
     def _vibe(self):
@@ -202,7 +207,10 @@ class AppliedProfileTests(unittest.TestCase):
         self.assertIsNotNone(x)
         self.assertIn("Tab", x["keys"], x)
         self.assertIsNotNone(y)
-        self.assertIn("F13", y["keys"], y)
+        self.assertTrue(
+            any("execute" in (k or "") and "hints" in (k or "") for k in y["keys"]),
+            y,
+        )
         self.assertIsNotNone(l3)
         self.assertEqual(l3["keys"], ["Control", "Z"], l3)
         self.assertIsNotNone(guide)
@@ -651,7 +659,10 @@ class FaceButtonInjectTests(unittest.TestCase):
 
         EV_KEY = 1
         BTN_NORTH, BTN_WEST = 307, 308
-        KEY_TAB, KEY_F13 = 15, 183
+        KEY_TAB = 15
+        log = Path.home() / ".local/state/scuf-desktop/hints.log"
+        before = log.stat().st_mtime if log.is_file() else 0
+        before_sz = log.stat().st_size if log.is_file() else 0
         w = os.open(pad, os.O_WRONLY)
         rk = os.open(kbd, os.O_RDONLY | os.O_NONBLOCK)
         try:
@@ -661,9 +672,24 @@ class FaceButtonInjectTests(unittest.TestCase):
             except BlockingIOError:
                 pass
             os.write(w, pack(EV_KEY, BTN_NORTH, 1) + pack(0, 0, 0))
-            y_down = drain(rk, 0.35)
+            time.sleep(0.05)
             os.write(w, pack(EV_KEY, BTN_NORTH, 0) + pack(0, 0, 0))
-            drain(rk, 0.25)
+            launched = False
+            deadline = time.time() + 4
+            while time.time() < deadline:
+                if log.is_file() and (
+                    log.stat().st_mtime > before or log.stat().st_size > before_sz
+                ):
+                    launched = True
+                    break
+                if any(
+                    "hints" in (ln or "")
+                    for ln in _run(["ps", "-u", str(os.getuid()), "-o", "args="]).splitlines()
+                    if "hints-venv" in ln or "scuf-hints-overlay" in ln
+                ):
+                    launched = True
+                    break
+                time.sleep(0.1)
             try:
                 while True:
                     os.read(rk, 4096)
@@ -677,20 +703,13 @@ class FaceButtonInjectTests(unittest.TestCase):
             os.close(w)
             os.close(rk)
 
-        y_keys = {c for t, c, v in y_down if t == EV_KEY and v == 1}
         x_keys = {c for t, c, v in x_down if t == EV_KEY and v == 1}
-        self.assertIn(
-            KEY_F13,
-            y_keys,
-            f"physical Y (BTN_NORTH) must emit F13, got {y_keys} ev={y_down[:20]}",
-        )
-        self.assertNotIn(KEY_TAB, y_keys, f"physical Y must not emit Tab: {y_keys}")
+        self.assertTrue(launched, "physical Y did not launch the hints overlay")
         self.assertIn(
             KEY_TAB,
             x_keys,
             f"physical X (BTN_WEST) must emit Tab, got {x_keys} ev={x_down[:20]}",
         )
-        self.assertNotIn(KEY_F13, x_keys, f"physical X must not emit F13: {x_keys}")
 
 
 class HintsBinaryTests(unittest.TestCase):
@@ -901,15 +920,35 @@ class GnomeHintShortcutTests(unittest.TestCase):
         )
 
     def test_applied_profile_hint_key_matches_gnome_f13(self) -> None:
-        """Criterion 6: pad button emits the same key GNOME uses."""
+        """Pad Y and the GNOME shortcut both summon the same hints binary."""
         _pid, profile = find_antimicrox_profile()
         root = parse_profile(profile)
-        codes = [
-            int(s.findtext("code") or "0", 0)
+        paths = [
+            s.findtext("path") or ""
             for s in root.findall("./sets/set/button/slots/slot")
-            if s.findtext("mode") == "keyboard"
+            if s.findtext("mode") == "execute"
         ]
-        self.assertIn(HINT_QT_KEY, codes)
+        self.assertTrue(any("hints" in p for p in paths), paths)
+        raw = _run(
+            [
+                "gsettings",
+                "get",
+                "org.gnome.settings-daemon.plugins.media-keys",
+                "custom-keybindings",
+            ]
+        ).strip()
+        found = False
+        for p in ast.literal_eval(raw):
+            schema = (
+                "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:" + p
+            )
+            try:
+                command = _run(["gsettings", "get", schema, "command"]).strip().strip("'")
+            except subprocess.CalledProcessError:
+                continue
+            if "hints" in command:
+                found = True
+        self.assertTrue(found, "GNOME shortcut no longer launches hints")
 
 
 if __name__ == "__main__":

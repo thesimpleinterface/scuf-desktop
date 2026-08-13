@@ -161,12 +161,14 @@
                     </slot>
                 </slots>
             </button>
-            <!-- Y: F13 — same key the GNOME custom shortcut uses to summon hints -->
+            <!-- Y: run the overlay. GNOME never sees F13 from the remapper
+                 uinput keyboard, so this is execute (not a key). Apply
+                 substitutes __SCUF_HINTS_OVERLAY__ with the real wrapper. -->
             <button index="4">
                 <slots>
                     <slot>
-                        <code>0x100003c</code>
-                        <mode>keyboard</mode>
+                        <path>__SCUF_HINTS_OVERLAY__</path>
+                        <mode>execute</mode>
                     </slot>
                 </slots>
             </button>

@@ -77,6 +77,10 @@ def _slot_desc(slot: ET.Element) -> dict:
         qt = int(raw, 0)
         item["qt"] = qt
         item["key"] = QT_NAMES.get(qt, hex(qt))
+    elif mode == "execute":
+        path = slot.findtext("path") or ""
+        item["path"] = path
+        item["key"] = "execute " + path
     elif mode == "mousebutton":
         item["key"] = MOUSEBUTTON_NAMES.get(raw, f"mousebutton {raw}")
     elif mode == "mousemovement":
